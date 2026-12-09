@@ -20,3 +20,24 @@ h1 { font-size:1.3rem; text-align:center; margin-bottom:4px; }
 .prochain.fin     { color:#c0392b; font-size:1.1rem; }
 .gros { font-size:1.3rem; font-weight:bold; color:#c0392b; margin-top:2px; }
 .detail { font-size:0.9rem; color:#777; margin-top:2px; }
+
+/* Frise horaire défilante */
+.frise { overflow-x: auto; margin-top: 10px; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+.frise-piste { position: relative; height: 54px; }
+.frise-piste::before { content:""; position:absolute; left:0; right:0; top:22px; height:2px; background:#cfd6dd; }
+
+.bande { position:absolute; top:14px; height:18px; border-radius:9px; opacity:0.85; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.bande span { font-size:0.65rem; font-weight:600; white-space:nowrap; }
+.bande.indispo { background:#f5c6cb; color:#721c24; }
+.bande.demande { background:#ffe8a3; color:#856404; }
+
+.tick { position:absolute; top:0; transform:translateX(-50%); text-align:center; }
+.tick i { display:block; width:2px; height:12px; background:#1a3a5c; margin:0 auto; }
+.tick span { position:absolute; top:34px; left:50%; transform:translateX(-50%); font-size:0.7rem; color:#555; white-space:nowrap; }
+.tick.passe i { background:#b5bcc4; }
+.tick.passe span { color:#b5bcc4; }
+.tick.suivant i { background:#0a7d2c; height:16px; width:3px; }
+.tick.suivant span { color:#0a7d2c; font-weight:bold; font-size:0.8rem; }
+
+.curseur { position:absolute; top:0; bottom:0; width:2px; background:#e63946; transform:translateX(-50%); z-index:5; }
+.curseur::before { content:""; position:absolute; top:-2px; left:50%; transform:translateX(-50%); border:5px solid transparent; border-top-color:#e63946; }
