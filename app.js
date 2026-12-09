@@ -24,13 +24,13 @@ async function charger() {
 function etatArret(a, min, modeGlobal) {
   const prochain = a.horaires.find(h => toMin(h) > min);
 
-  // 1. Navette en mode "à la demande" général, ou arrêt à la demande de son côté
-  if (modeGlobal === "demande" || dansPlage(a.aLaDemande, min)) {
-    return { classe: "demande", html: `<div class="prochain demande">🟡 Disponible à la demande</div>` };
-  }
-  // 2. Navette indisponible (pause)
+  // 1. Navette indisponible (pause, avant ou après le service) : prioritaire sur tout
   if (modeGlobal === "pause") {
     return { classe: "pause", html: `<div class="prochain fin">⏸️ Navette indisponible</div>` };
+  }
+  // 2. Navette en mode "à la demande" général, ou arrêt à la demande de son côté
+  if (modeGlobal === "demande" || dansPlage(a.aLaDemande, min)) {
+    return { classe: "demande", html: `<div class="prochain demande">🟡 Disponible à la demande</div>` };
   }
   // 3. Plus aucun passage
   if (!prochain) {
