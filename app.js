@@ -87,6 +87,52 @@ function etatArret(a, min, modeGlobal) {
   return { classe: "ok", html: `<div class="prochain">Prochain départ : ${prochain}</div>` };
 }
 
+// Construit la frise : horaires + bandes indispo/demande + curseur "maintenant"
+function construireFrise(a, min) {
+  const debut = toMin(donnees.service[0]);
+  const fin = toMin(donnees.service[1]);
+  const total = fin - debut;
+  const pxParMin = 4; // largeur : 4 px par minute (modifiable)
+  const largeur = total * pxParMin;
+  const pos = m => Math.max(0, Math.min(total, m - debut)) * pxParMin;
+
+  // Bandes (pauses globales, demande globale, demande propre à l'arrêt)
+  const bandes = [];
+  for (const [d, f] of donnees.indisponible) bandes.push({ d, f, type: "indispo", label: "indispo" });
+  for (const [d, f] of donnees.aLaDemande) bandes.push({ d, f, type: "demande", label: "demande" });
+  for (const [d, f] of (a.aLaDemande || [])) bandes.push({ d, f, type: "demande", label: "demande" });
+
+  let html = `<div class="frise" data-pos="${pos(min)}"><div class="frise-piste" style="width:${largeur}px">`;
+
+  for (const b of bandes) {
+    const g = pos(toMin(b.d));
+    const w = pos(toMin(b.f)) - g;
+    html += `<div class="bande ${b.type}" style="left:${g}px;width:${w}px"><span>${b.label}</span></div>`;
+  }
+
+  const prochain = a.horaires.find(h => toMin(h) > min);
+  for (const h of a.horaires) {
+    const cls = toMin(h) <= min ? "passe" : (h === prochain ? "suivant" : "");
+    html += `<div class="tick ${cls}" style="left:${pos(toMin(h))}px"><i></i><span>${h}</span></div>`;
+  }
+
+  // Curseur "maintenant" (seulement pendant le service)
+  if (min >= debut && min <= fin) {
+    html += `<div class="curseur" style="left:${pos(min)}px"></div>`;
+  }
+
+  html += `</div></div>`;
+  return html;
+}
+
+// Centre chaque frise sur l'heure actuelle
+function centrerFrises() {
+  document.querySelectorAll(".frise").forEach(f => {
+    const p = parseFloat(f.dataset.pos);
+    f.scrollLeft = p - f.clientWidth / 2;
+  });
+}
+
 function maj() {
   const now = new Date();
   const heureTest = new URLSearchParams(location.search).get("heure");
@@ -126,12 +172,13 @@ function maj() {
     const etat = etatArret(a, min, mode);
     const div = document.createElement("div");
     div.className = "arret " + etat.classe;
-    const liste = a.horaires.length
-      ? `Tous les départs : ${a.horaires.join(" · ")}`
-      : `Uniquement sur appel pendant les rotations`;
-    div.innerHTML = `<h2>${a.nom}</h2>${etat.html}<div class="liste">${liste}</div>`;
+    const frise = a.horaires.length
+      ? construireFrise(a, min)
+      : `<div class="liste">Uniquement sur appel pendant les rotations</div>`;
+    div.innerHTML = `<h2>${a.nom}</h2>${etat.html}${frise}`;
     conteneur.appendChild(div);
   }
+  centrerFrises();
 }
 
 charger();
