@@ -93,9 +93,9 @@ function construireFrise(a, min) {
   const fin = toMin(donnees.service[1]);
   const total = fin - debut;
   const pxParMin = 4; // largeur : 4 px par minute (modifiable)
-  const largeur = total * pxParMin;
-  const pos = m => Math.max(0, Math.min(total, m - debut)) * pxParMin;
-
+  const marge = 30;   // marge de chaque côté pour ne pas couper les étiquettes
+  const largeur = total * pxParMin + 2 * marge;
+  const pos = m => Math.max(0, Math.min(total, m - debut)) * pxParMin + marge;
   // Bandes (pauses globales, demande globale, demande propre à l'arrêt)
   const bandes = [];
   for (const [d, f] of donnees.indisponible) bandes.push({ d, f, type: "indispo", label: "indispo" });
