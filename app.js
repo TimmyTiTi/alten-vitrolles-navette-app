@@ -79,7 +79,10 @@ function maj() {
     const etat = etatArret(a, min, mode);
     const div = document.createElement("div");
     div.className = "arret " + etat.classe;
-    div.innerHTML = `<h2>${a.nom}</h2>${etat.html}<div class="liste">Tous les départs : ${a.horaires.join(" · ")}</div>`;
+    const liste = a.horaires.length
+      ? `Tous les départs : ${a.horaires.join(" · ")}`
+      : `Uniquement sur appel pendant les rotations`;
+    div.innerHTML = `<h2>${a.nom}</h2>${etat.html}<div class="liste">${liste}</div>`;
     conteneur.appendChild(div);
   }
 }
