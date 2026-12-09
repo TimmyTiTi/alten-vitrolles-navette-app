@@ -13,3 +13,8 @@ h1 { font-size:1.3rem; text-align:center; margin-bottom:4px; }
 .liste { font-size:0.75rem; color:#888; margin-top:4px; }
 .tel { text-align:center; margin-top:16px; font-size:0.85rem; }
 .tel a { color:#1a3a5c; font-weight:bold; }
+.arret.demande { background:#fff8e1; border-left:5px solid #f0ad4e; }
+.arret.fin     { background:#fdecea; border-left:5px solid #d9534f; }
+.arret.pause   { background:#fdecea; border-left:5px solid #d9534f; }
+.prochain.demande { color:#b07a00; font-size:1.1rem; }
+.prochain.fin     { color:#c0392b; font-size:1.1rem; }
