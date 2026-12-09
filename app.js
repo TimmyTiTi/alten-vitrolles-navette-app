@@ -79,7 +79,8 @@ function etatArret(a, min, modeGlobal) {
   // 3. Plus aucun passage pour cet arrêt
   if (!prochain) {
     const dernier = dernierHoraire(a);
-    const detail = dernier ? `<div class="gros">Dernier passage : ${dernier}</div>` : "";
+    const recent = dernier && (min - toMin(dernier)) <= 120;
+    const detail = recent ? `<div class="gros">Dernier passage : ${dernier}</div>` : "";
     return { classe: "fin", html: `<div class="prochain fin">🔴 Fin des passages</div>${detail}` };
   }
   // 4. Cas normal
