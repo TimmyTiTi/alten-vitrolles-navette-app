@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a3a5c">
+<title>Navette Alten ↔ Airbus</title>
+<link rel="manifest" href="data:application/json,{
+  'name':'Navette Entreprise',
+  'short_name':'Navette',
+  'start_url':'.',
+  'display':'standalone',
+  'background_color':'#ffffff',
+  'theme_color':'#1a3a5c',
+  'icons':[]
+}">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; }
+  body { background:#f4f6f8; color:#1a3a5c; padding:16px; padding-bottom:40px; }
+  h1 { font-size:1.3rem; text-align:center; margin-bottom:4px; }
+  .sous-titre { text-align:center; font-size:0.8rem; color:#666; margin-bottom:16px; }
+  .statut { text-align:center; padding:10px; border-radius:12px; margin-bottom:16px; font-weight:600; }
+  .statut.ok { background:#d4edda; color:#155724; }
+  .statut.pause { background:#f8d7da; color:#721c24; }
+  .statut.demande { background:#fff3cd; color:#856404; }
+  .arret { background:#fff; border-radius:12px; padding:12px 16px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.08); }
+  .arret h2 { font-size:1rem; margin-bottom:4px; }
+  .prochain { font-size:1.4rem; font-weight:bold; color:#0a7d2c; }
+  .prochain.none { color:#999; font-size:1rem; font-weight:normal; }
+  .liste { font-size:0.75rem; color:#888; margin-top:4px; }
+  .tel { text-align:center; margin-top:16px; font-size:0.85rem; }
+  .tel a { color:#1a3a5c; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<h1>🚐 Navette Alten ↔ Airbus</h1>
+<p class="sous-titre" id="heure"></p>
+<div class="statut ok" id="statut">Chargement…</div>
+
+<div id="arrets"></div>
+
+<p class="tel">📞 Service à la demande : <a href="tel:0743159385">07.43.15.93.85</a></p>
+
+<script>
+const arrets = [
+  { nom: "Appart City (Alten)", horaires: ["07:30","07:43","08:03","08:30","08:53","09:04","09:20","09:36","11:30","11:46","12:00","13:45","14:06","14:27","14:40","16:03","16:25","16:45","17:15","17:40","18:05"] },
+  { nom: "Gare VAMP", horaires: ["07:40","08:00","08:27","08:50"] },
+  { nom: "Entrée Airbus (P0)", horaires: ["09:12","09:28","09:44","11:38","11:54","12:08","13:53","14:14","14:35","14:48","16:11","18:15"] },
+  { nom: "P2 Airbus", horaires: ["07:35","07:48","08:08","08:35","08:58","09:14","09:30","09:46","11:40","11:56","12:10","13:55","14:16","14:37","14:50","16:13","16:35","16:55","17:25","17:50","18:17"] }
+];
+const indisponible = [["10:00","10:30"],["12:15","12:45"],["15:00","15:30"]];
+const aLaDemande  = [["10:30","11:30"],["12:45","13:45"],["15:30","16:00"]];
+
+const toMin = s => { const p = s.split(":"); return +p[0]*60 + +p[1]; };
+
+function maj() {
+  const now = new Date();
+  const min = now.getHours()*60 + now.getMinutes();
+  document.getElementById("heure").textContent =
+    "Aujourd'hui " + now.toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long"}) +
+    " — " + now.toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
+
+  const st = document.getElementById("statut");
+  let mode = "ok", texte = "🟢 Navette en service";
+  for (const [d,f] of indisponible) if (min >= toMin(d) && min < toMin(f)) {
+    mode = "pause"; texte = "🔴 Indisponible jusqu'à " + f;
+  }
+  for (const [d,f] of aLaDemande) if (min >= toMin(d) && min < toMin(f)) {
+    mode = "demande"; texte = "📞 Service à la demande jusqu'à " + f + " — appeler le 07.43.15.93.85";
+  }
+  st.className = "statut " + mode;
+  st.textContent = texte;
+
+  const conteneur = document.getElementById("arrets");
+  conteneur.innerHTML = "";
+  for (const a of arrets) {
+    const prochain = a.horaires.find(h => toMin(h) > min);
+    const div = document.createElement("div");
+    div.className = "arret";
+    div.innerHTML = "<h2>" + a.nom + "</h2>" +
+      (prochain
+        ? '<div class="prochain">Prochain départ : ' + prochain + "</div>"
+        : '<div class="prochain none">Plus de départ aujourd'hui</div>') +
+      '<div class="liste">Tous les départs : ' + a.horaires.join(" · ") + "</div>";
+    conteneur.appendChild(div);
+  }
+}
+maj();
+setInterval(maj, 30000); // rafraîchit toutes les 30 secondes
+</script>
+</body>
+</html>
