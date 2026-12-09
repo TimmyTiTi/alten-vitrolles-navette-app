@@ -19,7 +19,8 @@ async function charger() {
 
 function maj() {
   const now = new Date();
-  const min = now.getHours() * 60 + now.getMinutes();
+  const heureTest = new URLSearchParams(location.search).get("heure");
+  const min = heureTest ? toMin(heureTest) : now.getHours()*60 + now.getMinutes();
 
   document.getElementById("heure").textContent =
     now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) +
