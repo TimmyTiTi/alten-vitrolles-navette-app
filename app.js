@@ -20,21 +20,62 @@ async function charger() {
   }
 }
 
+// Dernier horaire d'un arrêt (ou null s'il n'en a pas)
+function dernierHoraire(a) {
+  return a.horaires.length ? a.horaires[a.horaires.length - 1] : null;
+}
+
+// Dernier horaire de l'arrêt avant l'heure donnée
+function dernierAvant(a, min) {
+  const passes = a.horaires.filter(h => toMin(h) <= min);
+  return passes.length ? passes[passes.length - 1] : null;
+}
+
+// Texte de reprise si on est dans une pause
+function texteReprise(min) {
+  for (const [d, f] of donnees.indisponible) {
+    if (min >= toMin(d) && min < toMin(f)) {
+      const suite = donnees.aLaDemande.some(([d2]) => d2 === f);
+      return suite ? `Reprise à la demande à ${f}` : `Reprise à ${f}`;
+    }
+  }
+  // Avant le début du service
+  if (min < toMin(donnees.service[0])) {
+    return `Début du service à ${donnees.service[0]}`;
+  }
+  return null;
+}
+
 // Détermine l'état d'un arrêt à l'heure donnée
 function etatArret(a, min, modeGlobal) {
   const prochain = a.horaires.find(h => toMin(h) > min);
 
-  // 1. Navette indisponible (pause, avant ou après le service) : prioritaire sur tout
+  // 1. Navette indisponible (pause, avant ou après le service)
   if (modeGlobal === "pause") {
-    return { classe: "pause", html: `<div class="prochain fin">⏸️ Navette indisponible</div>` };
+    const apresService = min >= toMin(donnees.service[1]);
+    const reprise = texteReprise(min);
+    const dernier = apresService ? dernierHoraire(a) : dernierAvant(a, min);
+    let detail = "";
+    if (reprise) {
+      detail += `<div class="gros">${reprise}</div>`;
+    }
+    if (dernier) {
+      detail += `<div class="detail">Dernier passage : ${dernier}</div>`;
+    }
+    return {
+      classe: "pause",
+      html: `<div class="prochain fin">⏸️ Navette indisponible</div>${detail}`
+    };
   }
-  // 2. Navette en mode "à la demande" général, ou arrêt à la demande de son côté
+  // 2. À la demande (général ou propre à l'arrêt)
   if (modeGlobal === "demande" || dansPlage(a.aLaDemande, min)) {
     return { classe: "demande", html: `<div class="prochain demande">🟡 Disponible à la demande</div>` };
   }
   // 3. Plus aucun passage
   if (!prochain) {
-    return { classe: "fin", html: `<div class="prochain fin">🔴 Fin des passages</div>` };
+    const dernier = dernierHoraire(a);
+    const detail = dernier ? `<div class="gros">Dernier passage : ${dernier}</div>` : "";
+    return { classe: "fin", html: `<div class="prochain fin">🔴 Fin des passages</div>${detail}` };
   }
   // 4. Cas normal
   return { classe: "ok", html: `<div class="prochain">Prochain départ : ${prochain}</div>` };
