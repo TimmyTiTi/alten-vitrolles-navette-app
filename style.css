@@ -2,7 +2,7 @@
 .entete { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; }
 .entete h1 { margin:0; flex:1; }
 .logo { height:32px; width:auto; max-width:30%; object-fit:contain; }
-.logo-alten { height:48px; max-width:40%; }
+.logo-alten { height:100px; max-width:40%; }
 
 
 * { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; }
