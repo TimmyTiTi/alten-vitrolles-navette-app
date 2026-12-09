@@ -51,10 +51,12 @@ function etatArret(a, min, modeGlobal) {
   const prochain = a.horaires.find(h => toMin(h) > min);
   const apresService = donnees.service && min >= toMin(donnees.service[1]);
 
-  // 0. Après la fin du service : fin des passages + dernier horaire en gros
+  // 0. Après la fin du service : fin des passages
+  // Le dernier passage n'est affiché que s'il est récent (moins de 2 h)
   if (apresService) {
     const dernier = dernierHoraire(a);
-    const detail = dernier ? `<div class="gros">Dernier passage : ${dernier}</div>` : "";
+    const recent = dernier && (min - toMin(dernier)) <= 120;
+    const detail = recent ? `<div class="gros">Dernier passage : ${dernier}</div>` : "";
     return { classe: "fin", html: `<div class="prochain fin">🔴 Fin des passages</div>${detail}` };
   }
 
