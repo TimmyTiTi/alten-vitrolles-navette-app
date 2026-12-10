@@ -8,18 +8,21 @@ const dansPlage = (plages, min) =>
 // Date de référence : réelle, ou simulée avec ?date=2026-12-11 et ?heure=17:20
 function maintenant() {
   const p = new URLSearchParams(location.search);
-  const d = new Date();
+  const reel = new Date();
+  let y = reel.getFullYear(), m = reel.getMonth(), j = reel.getDate();
+  let h = reel.getHours(), mi = reel.getMinutes();
+
   const dateTest = p.get("date");
   if (dateTest) {
-    const [y, m, j] = dateTest.split("-").map(Number);
-    d.setFullYear(y, m - 1, j);
+    const t = dateTest.split("-").map(Number);
+    if (t.length === 3 && !t.some(isNaN)) { y = t[0]; m = t[1] - 1; j = t[2]; }
   }
   const heureTest = p.get("heure");
   if (heureTest) {
-    const [h, mi] = heureTest.split(":").map(Number);
-    d.setHours(h, mi, 0, 0);
+    const t = heureTest.split(":").map(Number);
+    if (t.length === 2 && !t.some(isNaN)) { h = t[0]; mi = t[1]; }
   }
-  return d;
+  return new Date(y, m, j, h, mi, 0);
 }
 
 // Horaires de service du jour (vendredi = journée plus courte)
