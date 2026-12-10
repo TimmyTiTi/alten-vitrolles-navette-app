@@ -5,6 +5,24 @@ const toMin = s => { const p = s.split(":"); return +p[0] * 60 + +p[1]; };
 const dansPlage = (plages, min) =>
   (plages || []).some(([d, f]) => min >= toMin(d) && min < toMin(f));
 
+// Jour de la semaine (0 = dimanche, 5 = vendredi), avec ?jour=5 pour tester
+function jourSemaine() {
+  const t = new URLSearchParams(location.search).get("jour");
+  return t !== null ? +t : new Date().getDay();
+}
+
+// Horaires de service du jour (vendredi = journée plus courte)
+function serviceDuJour() {
+  return (jourSemaine() === 5 && donnees.serviceVendredi)
+    ? donnees.serviceVendredi
+    : donnees.service;
+}
+
+// Un horaire est-il encore assuré ce jour-là ?
+function horaireValide(h) {
+  return toMin(h) <= toMin(serviceDuJour()[1]);
+}
+
 async function charger() {
   try {
     const rep = await fetch("horaires.json", { cache: "no-cache" });
