@@ -5,15 +5,26 @@ const toMin = s => { const p = s.split(":"); return +p[0] * 60 + +p[1]; };
 const dansPlage = (plages, min) =>
   (plages || []).some(([d, f]) => min >= toMin(d) && min < toMin(f));
 
-// Jour de la semaine (0 = dimanche, 5 = vendredi), avec ?jour=5 pour tester
-function jourSemaine() {
-  const t = new URLSearchParams(location.search).get("jour");
-  return t !== null ? +t : new Date().getDay();
+// Date de référence : réelle, ou simulée avec ?date=2026-12-11 et ?heure=17:20
+function maintenant() {
+  const p = new URLSearchParams(location.search);
+  const d = new Date();
+  const dateTest = p.get("date");
+  if (dateTest) {
+    const [y, m, j] = dateTest.split("-").map(Number);
+    d.setFullYear(y, m - 1, j);
+  }
+  const heureTest = p.get("heure");
+  if (heureTest) {
+    const [h, mi] = heureTest.split(":").map(Number);
+    d.setHours(h, mi, 0, 0);
+  }
+  return d;
 }
 
 // Horaires de service du jour (vendredi = journée plus courte)
 function serviceDuJour() {
-  return (jourSemaine() === 5 && donnees.serviceVendredi)
+  return (maintenant().getDay() === 5 && donnees.serviceVendredi)
     ? donnees.serviceVendredi
     : donnees.service;
 }
@@ -58,16 +69,18 @@ function texteReprise(min) {
     }
   }
   // Avant le début du service
-  if (donnees.service && min < toMin(donnees.service[0])) {
-    return `Début du service à ${donnees.service[0]}`;
+  const svc = serviceDuJour();
+  if (svc && min < toMin(svc[0])) {
+    return `Début du service à ${svc[0]}`;
   }
   return null;
 }
 
 // Détermine l'état d'un arrêt à l'heure donnée
 function etatArret(a, min, modeGlobal) {
+  const svc = serviceDuJour();
   const prochain = a.horaires.find(h => toMin(h) > min);
-  const apresService = donnees.service && min >= toMin(donnees.service[1]);
+  const apresService = svc && min >= toMin(svc[1]);
 
   // 0. Après la fin du service : fin des passages
   // Le dernier passage n'est affiché que s'il est récent (moins de 2 h)
@@ -107,13 +120,15 @@ function etatArret(a, min, modeGlobal) {
 
 // Construit la frise : horaires + bandes indispo/demande + curseur "maintenant"
 function construireFrise(a, min) {
-  const debut = toMin(donnees.service[0]);
-  const fin = toMin(donnees.service[1]);
+  const svc = serviceDuJour();
+  const debut = toMin(svc[0]);
+  const fin = toMin(svc[1]);
   const total = fin - debut;
   const pxParMin = 4; // largeur : 4 px par minute (modifiable)
   const marge = 30;   // marge de chaque côté pour ne pas couper les étiquettes
   const largeur = total * pxParMin + 2 * marge;
   const pos = m => Math.max(0, Math.min(total, m - debut)) * pxParMin + marge;
+
   // Bandes (pauses globales, demande globale, demande propre à l'arrêt)
   const bandes = [];
   for (const [d, f] of donnees.indisponible) bandes.push({ d, f, type: "indispo", label: "indispo" });
@@ -152,20 +167,26 @@ function centrerFrises() {
 }
 
 function maj() {
-  const now = new Date();
-  const heureTest = new URLSearchParams(location.search).get("heure");
-  const min = heureTest ? toMin(heureTest) : now.getHours() * 60 + now.getMinutes();
+  const now = maintenant();
+  const min = now.getHours() * 60 + now.getMinutes();
+  const svc = serviceDuJour();
+
+  // Horaires effectifs du jour (filtrés selon la fin de service)
+  for (const a of donnees.arrets) {
+    if (!a.horairesComplets) a.horairesComplets = a.horaires.slice();
+    a.horaires = a.horairesComplets.filter(horaireValide);
+  }
 
   document.getElementById("heure").textContent =
     now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) +
-    " — " + (heureTest || now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
+    " — " + now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
   // Statut général
   let mode = "ok", texte = "🟢 Navette en service";
 
-  if (donnees.service && min < toMin(donnees.service[0])) {
-    mode = "pause"; texte = "🔴 Service pas encore commencé (début à " + donnees.service[0] + ")";
-  } else if (donnees.service && min >= toMin(donnees.service[1])) {
+  if (svc && min < toMin(svc[0])) {
+    mode = "pause"; texte = "🔴 Service pas encore commencé (début à " + svc[0] + ")";
+  } else if (svc && min >= toMin(svc[1])) {
     mode = "pause"; texte = "🔴 Service terminé pour aujourd'hui";
   } else {
     for (const [d, f] of donnees.indisponible) {
