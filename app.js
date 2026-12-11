@@ -1,28 +1,107 @@
 let donnees = null;
+let simDateStr = null;
+let simMinutes = null;
 
 const toMin = s => { const p = s.split(":"); return +p[0] * 60 + +p[1]; };
+
+const toDateInput = d => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const j = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${j}`;
+};
+
+const toTimeInput = totalMin => {
+  const h = String(Math.floor(totalMin / 60)).padStart(2, "0");
+  const m = String(totalMin % 60).padStart(2, "0");
+  return `${h}:${m}`;
+};
 
 const dansPlage = (plages, min) =>
   (plages || []).some(([d, f]) => min >= toMin(d) && min < toMin(f));
 
-// Date de référence : réelle, ou simulée avec ?date=2026-12-11 et ?heure=17:20
+// Date de référence : simulée par le sélecteur, ou via ?date= et ?heure=, sinon réelle
 function maintenant() {
   const p = new URLSearchParams(location.search);
   const reel = new Date();
   let y = reel.getFullYear(), m = reel.getMonth(), j = reel.getDate();
   let h = reel.getHours(), mi = reel.getMinutes();
 
-  const dateTest = p.get("date");
-  if (dateTest) {
-    const t = dateTest.split("-").map(Number);
+  const dateSource = simDateStr || p.get("date");
+  if (dateSource) {
+    const t = dateSource.split("-").map(Number);
     if (t.length === 3 && !t.some(isNaN)) { y = t[0]; m = t[1] - 1; j = t[2]; }
   }
-  const heureTest = p.get("heure");
-  if (heureTest) {
-    const t = heureTest.split(":").map(Number);
+
+  const heureSource = simMinutes !== null ? toTimeInput(simMinutes) : p.get("heure");
+  if (heureSource) {
+    const t = heureSource.split(":").map(Number);
     if (t.length === 2 && !t.some(isNaN)) { h = t[0]; mi = t[1]; }
   }
   return new Date(y, m, j, h, mi, 0);
+}
+
+function decalerJourSansMaj(deltaJours) {
+  const base = maintenant();
+  base.setDate(base.getDate() + deltaJours);
+  simDateStr = toDateInput(base);
+}
+
+function decalerJour(deltaJours) {
+  const base = maintenant();
+  base.setDate(base.getDate() + deltaJours);
+  simDateStr = toDateInput(base);
+  if (simMinutes === null) simMinutes = base.getHours() * 60 + base.getMinutes();
+  syncInputs();
+  maj();
+}
+
+function decalerMinutes(deltaMin) {
+  const base = maintenant();
+  let total = (simMinutes !== null ? simMinutes : base.getHours() * 60 + base.getMinutes()) + deltaMin;
+  while (total < 0) {
+    total += 1440;
+    decalerJourSansMaj(-1);
+  }
+  while (total >= 1440) {
+    total -= 1440;
+    decalerJourSansMaj(1);
+  }
+  simMinutes = total;
+  if (!simDateStr) simDateStr = toDateInput(base);
+  syncInputs();
+  maj();
+}
+
+function syncInputs() {
+  const d = maintenant();
+  document.getElementById("sim-date").value = toDateInput(d);
+  document.getElementById("sim-heure").value = toTimeInput(d.getHours() * 60 + d.getMinutes());
+}
+
+function initSimulateur() {
+  syncInputs();
+  document.getElementById("jour-moins").addEventListener("click", () => decalerJour(-1));
+  document.getElementById("jour-plus").addEventListener("click", () => decalerJour(1));
+  document.getElementById("heure-moins").addEventListener("click", () => decalerMinutes(-15));
+  document.getElementById("heure-plus").addEventListener("click", () => decalerMinutes(15));
+
+  document.getElementById("sim-date").addEventListener("change", e => {
+    if (e.target.value) { simDateStr = e.target.value; maj(); }
+  });
+  document.getElementById("sim-heure").addEventListener("change", e => {
+    if (e.target.value) {
+      const [h, m] = e.target.value.split(":").map(Number);
+      simMinutes = h * 60 + m;
+      maj();
+    }
+  });
+  document.getElementById("sim-reset").addEventListener("click", () => {
+    simDateStr = null;
+    simMinutes = null;
+    syncInputs();
+    maj();
+  });
 }
 
 // Horaires de service du jour (vendredi = journée plus courte)
@@ -44,6 +123,7 @@ async function charger() {
     const tel = document.getElementById("tel");
     tel.textContent = donnees.telephone;
     tel.href = "tel:" + donnees.telephone.replace(/\./g, "");
+    initSimulateur();
     maj();
     setInterval(maj, 30000);
   } catch (e) {
@@ -85,8 +165,6 @@ function etatArret(a, min, modeGlobal) {
   const prochain = a.horaires.find(h => toMin(h) > min);
   const apresService = svc && min >= toMin(svc[1]);
 
-  // 0. Après la fin du service : fin des passages
-  // Le dernier passage n'est affiché que s'il est récent (moins de 2 h)
   if (apresService) {
     const dernier = dernierHoraire(a);
     const recent = dernier && (min - toMin(dernier)) <= 120;
@@ -94,7 +172,6 @@ function etatArret(a, min, modeGlobal) {
     return { classe: "fin", html: `<div class="prochain fin">🔴 Fin des passages</div>${detail}` };
   }
 
-  // 1. Pause ou avant le service
   if (modeGlobal === "pause") {
     const reprise = texteReprise(min);
     const dernier = dernierAvant(a, min);
@@ -106,18 +183,18 @@ function etatArret(a, min, modeGlobal) {
       html: `<div class="prochain fin">⏸️ Navette indisponible</div>${detail}`
     };
   }
-  // 2. À la demande (général ou propre à l'arrêt)
+
   if (modeGlobal === "demande" || dansPlage(a.aLaDemande, min)) {
     return { classe: "demande", html: `<div class="prochain demande">🟡 Disponible à la demande</div>` };
   }
-  // 3. Plus aucun passage pour cet arrêt
+
   if (!prochain) {
     const dernier = dernierHoraire(a);
     const recent = dernier && (min - toMin(dernier)) <= 120;
     const detail = recent ? `<div class="gros">Dernier passage : ${dernier}</div>` : "";
     return { classe: "fin", html: `<div class="prochain fin">🔴 Fin des passages</div>${detail}` };
   }
-  // 4. Cas normal
+
   return { classe: "ok", html: `<div class="prochain">Prochain départ : ${prochain}</div>` };
 }
 
@@ -127,12 +204,11 @@ function construireFrise(a, min) {
   const debut = toMin(svc[0]);
   const fin = toMin(svc[1]);
   const total = fin - debut;
-  const pxParMin = 4; // largeur : 4 px par minute (modifiable)
-  const marge = 30;   // marge de chaque côté pour ne pas couper les étiquettes
+  const pxParMin = 4;
+  const marge = 30;
   const largeur = total * pxParMin + 2 * marge;
   const pos = m => Math.max(0, Math.min(total, m - debut)) * pxParMin + marge;
 
-  // Bandes (pauses globales, demande globale, demande propre à l'arrêt)
   const bandes = [];
   for (const [d, f] of donnees.indisponible) bandes.push({ d, f, type: "indispo", label: "indispo" });
   for (const [d, f] of donnees.aLaDemande) bandes.push({ d, f, type: "demande", label: "demande" });
@@ -152,7 +228,6 @@ function construireFrise(a, min) {
     html += `<div class="tick ${cls}" style="left:${pos(toMin(h))}px"><i></i><span>${h}</span></div>`;
   }
 
-  // Curseur "maintenant" (seulement pendant le service)
   if (min >= debut && min <= fin) {
     html += `<div class="curseur" style="left:${pos(min)}px"></div>`;
   }
@@ -174,7 +249,6 @@ function maj() {
   const min = now.getHours() * 60 + now.getMinutes();
   const svc = serviceDuJour();
 
-  // Horaires effectifs du jour (filtrés selon la fin de service)
   for (const a of donnees.arrets) {
     if (!a.horairesComplets) a.horairesComplets = a.horaires.slice();
     a.horaires = a.horairesComplets.filter(horaireValide);
@@ -184,7 +258,6 @@ function maj() {
     now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) +
     " — " + now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
-  // Statut général
   let mode = "ok", texte = "🟢 Navette en service";
 
   if (svc && min < toMin(svc[0])) {
@@ -207,7 +280,6 @@ function maj() {
   st.className = "statut " + mode;
   st.textContent = texte;
 
-    // Arrêts
   const conteneur = document.getElementById("arrets");
   conteneur.innerHTML = "";
   for (const a of donnees.arrets) {
@@ -215,7 +287,6 @@ function maj() {
     const div = document.createElement("div");
     div.className = "arret " + etat.classe;
 
-    // Frise masquée si l'arrêt n'a plus de passage fixe (dernier horaire passé)
     const dernier = dernierHoraire(a);
     const apresDernier = dernier && min >= toMin(dernier);
     const masquerFrise = apresDernier && (a.aLaDemande || []).length > 0;
