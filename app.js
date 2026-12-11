@@ -20,6 +20,30 @@ const toTimeInput = totalMin => {
 const dansPlage = (plages, min) =>
   (plages || []).some(([d, f]) => min >= toMin(d) && min < toMin(f));
 
+// Clé locale YYYY-MM-DD (évite les décalages UTC)
+const cleDateLocale = d => toDateInput(d);
+
+// Nombre de jours entiers restants entre "now" et la date cible "YYYY-MM-DD"
+// > 0 : dans le futur | 0 : le jour même | < 0 : déjà passé
+function joursAvantDate(now, dateStr) {
+  const [y, m, j] = dateStr.split("-").map(Number);
+  const cible = new Date(y, m - 1, j);
+  const courant = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((cible - courant) / 86400000);
+}
+
+// Retourne l'exception active pour la date "now" (si définie dans horaires.json)
+function exceptionDuJour(now) {
+  const excMap = (donnees && donnees.exceptions) || {};
+  return excMap[cleDateLocale(now)] || null;
+}
+
+// Service fermé le samedi (6) et le dimanche (0)
+function estFermeWeekEnd(dateRef = maintenant()) {
+  const jour = dateRef.getDay();
+  return jour === 0 || jour === 6;
+}
+
 // Date de référence : simulée par le sélecteur, ou via ?date= et ?heure=, sinon réelle
 function maintenant() {
   const p = new URLSearchParams(location.search);
@@ -104,16 +128,58 @@ function initSimulateur() {
   });
 }
 
-// Horaires de service du jour (vendredi = journée plus courte)
-function serviceDuJour() {
-  return (maintenant().getDay() === 5 && donnees.serviceVendredi)
+// Horaires de service du jour (exception > vendredi > standard)
+function serviceDuJour(now = maintenant()) {
+  const exc = exceptionDuJour(now);
+  if (exc && Array.isArray(exc.service)) return exc.service;
+  return (now.getDay() === 5 && donnees.serviceVendredi)
     ? donnees.serviceVendredi
     : donnees.service;
 }
 
+function indispoDuJour(now = maintenant()) {
+  const exc = exceptionDuJour(now);
+  return (exc && Array.isArray(exc.indisponible)) ? exc.indisponible : (donnees.indisponible || []);
+}
+
+function demandeDuJour(now = maintenant()) {
+  const exc = exceptionDuJour(now);
+  return (exc && Array.isArray(exc.aLaDemande)) ? exc.aLaDemande : (donnees.aLaDemande || []);
+}
+
 // Un horaire est-il encore assuré ce jour-là ?
-function horaireValide(h) {
-  return toMin(h) <= toMin(serviceDuJour()[1]);
+function horaireValide(h, now = maintenant()) {
+  return toMin(h) <= toMin(serviceDuJour(now)[1]);
+}
+
+// Met à jour le bandeau tout en haut : visible de J-7 jusqu'au jour J inclus, masqué après J
+function majBandeauException(now) {
+  const el = document.getElementById("alerte-exception");
+  if (!el) return;
+
+  const excMap = (donnees && donnees.exceptions) || {};
+  const candidats = [];
+
+  for (const [dateStr, cfg] of Object.entries(excMap)) {
+    const diff = joursAvantDate(now, dateStr);
+    if (diff >= 0 && diff <= 7) {
+      candidats.push({ dateStr, cfg, diff });
+    }
+  }
+
+  if (!candidats.length) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+
+  candidats.sort((a, b) => a.diff - b.diff);
+  const { dateStr, cfg, diff } = candidats[0];
+  const labelJour = diff === 0 ? "aujourd'hui" : (diff === 1 ? "demain" : `dans ${diff} jours`);
+  el.textContent = cfg.message
+    ? `⚠️ ${cfg.message} (${dateStr} — ${labelJour})`
+    : `⚠️ Horaires particuliers prévus le ${dateStr} (${labelJour})`;
+  el.hidden = false;
 }
 
 async function charger() {
@@ -144,15 +210,14 @@ function dernierAvant(a, min) {
 }
 
 // Texte de reprise si on est dans une pause
-function texteReprise(min) {
-  for (const [d, f] of donnees.indisponible) {
+function texteReprise(min, now = maintenant()) {
+  for (const [d, f] of indispoDuJour(now)) {
     if (min >= toMin(d) && min < toMin(f)) {
-      const suite = donnees.aLaDemande.some(([d2]) => d2 === f);
+      const suite = demandeDuJour(now).some(([d2]) => d2 === f);
       return suite ? `Reprise à la demande à ${f}` : `Reprise à ${f}`;
     }
   }
-  // Avant le début du service
-  const svc = serviceDuJour();
+  const svc = serviceDuJour(now);
   if (svc && min < toMin(svc[0])) {
     return `Début du service à ${svc[0]}`;
   }
@@ -160,8 +225,8 @@ function texteReprise(min) {
 }
 
 // Détermine l'état d'un arrêt à l'heure donnée
-function etatArret(a, min, modeGlobal) {
-  const svc = serviceDuJour();
+function etatArret(a, min, modeGlobal, now = maintenant()) {
+  const svc = serviceDuJour(now);
   const prochain = a.horaires.find(h => toMin(h) > min);
   const apresService = svc && min >= toMin(svc[1]);
 
@@ -173,7 +238,7 @@ function etatArret(a, min, modeGlobal) {
   }
 
   if (modeGlobal === "pause") {
-    const reprise = texteReprise(min);
+    const reprise = texteReprise(min, now);
     const dernier = dernierAvant(a, min);
     let detail = "";
     if (reprise) detail += `<div class="gros">${reprise}</div>`;
@@ -198,9 +263,9 @@ function etatArret(a, min, modeGlobal) {
   return { classe: "ok", html: `<div class="prochain">Prochain départ : ${prochain}</div>` };
 }
 
-// Construit la frise : horaires + bandes indispo/demande + curseur "maintenant"
-function construireFrise(a, min) {
-  const svc = serviceDuJour();
+// Construit la frise : horaires + bandes indispo/demande + curseur
+function construireFrise(a, min, now = maintenant()) {
+  const svc = serviceDuJour(now);
   const debut = toMin(svc[0]);
   const fin = toMin(svc[1]);
   const total = fin - debut;
@@ -210,8 +275,8 @@ function construireFrise(a, min) {
   const pos = m => Math.max(0, Math.min(total, m - debut)) * pxParMin + marge;
 
   const bandes = [];
-  for (const [d, f] of donnees.indisponible) bandes.push({ d, f, type: "indispo", label: "indispo" });
-  for (const [d, f] of donnees.aLaDemande) bandes.push({ d, f, type: "demande", label: "demande" });
+  for (const [d, f] of indispoDuJour(now)) bandes.push({ d, f, type: "indispo", label: "indispo" });
+  for (const [d, f] of demandeDuJour(now)) bandes.push({ d, f, type: "demande", label: "demande" });
   for (const [d, f] of (a.aLaDemande || [])) bandes.push({ d, f, type: "demande", label: "demande" });
 
   let html = `<div class="frise" data-pos="${pos(min)}"><div class="frise-piste" style="width:${largeur}px">`;
@@ -247,20 +312,24 @@ function centrerFrises() {
 function maj() {
   const now = maintenant();
   const min = now.getHours() * 60 + now.getMinutes();
-  const svc = serviceDuJour();
+  const svc = serviceDuJour(now);
+  const exc = exceptionDuJour(now);
+  const fermeWeekEnd = estFermeWeekEnd(now);
+
+  majBandeauException(now);
 
   for (const a of donnees.arrets) {
     if (!a.horairesComplets) a.horairesComplets = a.horaires.slice();
-    a.horaires = a.horairesComplets.filter(horaireValide);
+    const baseHoraires = (exc && exc.horairesParArret && Array.isArray(exc.horairesParArret[a.id]))
+      ? exc.horairesParArret[a.id]
+      : a.horairesComplets;
+    a.horaires = baseHoraires.filter(h => horaireValide(h, now));
   }
 
   document.getElementById("heure").textContent =
     now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) +
     " — " + now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
- const fermeWeekEnd = estFermeWeekEnd(now);
-
-  // Statut général
   let mode = "ok", texte = "🟢 Navette en service";
 
   if (fermeWeekEnd) {
@@ -271,10 +340,10 @@ function maj() {
   } else if (svc && min >= toMin(svc[1])) {
     mode = "pause"; texte = "🔴 Service terminé pour aujourd'hui";
   } else {
-    for (const [d, f] of donnees.indisponible) {
+    for (const [d, f] of indispoDuJour(now)) {
       if (min >= toMin(d) && min < toMin(f)) { mode = "pause"; texte = "🔴 Indisponible jusqu'à " + f; }
     }
-    for (const [d, f] of donnees.aLaDemande) {
+    for (const [d, f] of demandeDuJour(now)) {
       if (min >= toMin(d) && min < toMin(f)) {
         mode = "demande";
         texte = "📞 Service à la demande jusqu'à " + f + " — appeler le " + donnees.telephone;
@@ -298,7 +367,7 @@ function maj() {
       continue;
     }
 
-    const etat = etatArret(a, min, mode);
+    const etat = etatArret(a, min, mode, now);
     div.className = "arret " + etat.classe;
 
     const dernier = dernierHoraire(a);
@@ -309,20 +378,13 @@ function maj() {
     if (!a.horaires.length) {
       frise = `<div class="liste">Uniquement sur appel pendant les rotations</div>`;
     } else if (!masquerFrise) {
-      frise = construireFrise(a, min);
+      frise = construireFrise(a, min, now);
     }
 
     div.innerHTML = `<h2>${a.nom}</h2>${etat.html}${frise}`;
     conteneur.appendChild(div);
   }
   if (!fermeWeekEnd) centrerFrises();
-}
-
-
-// Service fermé le samedi (6) et le dimanche (0)
-function estFermeWeekEnd(dateRef = maintenant()) {
-  const jour = dateRef.getDay();
-  return jour === 0 || jour === 6;
 }
 
 charger();
