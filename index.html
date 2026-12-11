@@ -13,16 +13,31 @@
     <h1>🚐 Navette Alten Vitrolles</h1>
   </header>
   <p class="sous-titre" id="heure"></p>
+
+  <div class="simulateur" id="simulateur">
+    <div class="sim-ligne">
+      <button type="button" id="jour-moins" aria-label="Jour précédent">◀</button>
+      <input type="date" id="sim-date">
+      <button type="button" id="jour-plus" aria-label="Jour suivant">▶</button>
+    </div>
+    <div class="sim-ligne">
+      <button type="button" id="heure-moins" aria-label="Reculer de 15 minutes">◀ -15m</button>
+      <input type="time" id="sim-heure">
+      <button type="button" id="heure-plus" aria-label="Avancer de 15 minutes">+15m ▶</button>
+      <button type="button" id="sim-reset">Maintenant</button>
+    </div>
+  </div>
+
   <div class="statut ok" id="statut">Chargement…</div>
   <div id="arrets"></div>
   <p class="tel">📞 Service à la demande : <a id="tel" href="#"></a></p>
   <script src="app.js"></script>
-    <section class="horaires-papier">
-      <h3>📋 Tableau officiel des horaires</h3>
-      <a href="img/horaires.jpeg" target="_blank" rel="noopener">
-        <img src="img/horaires.jpeg" alt="Tableau officiel des horaires de la navette">
-      </a>
-      <p>Toucher l'image pour l'agrandir</p>
-    </section>
+  <section class="horaires-papier">
+    <h3>📋 Tableau officiel des horaires</h3>
+    <a href="img/horaires.jpeg" target="_blank" rel="noopener">
+      <img src="img/horaires.jpeg" alt="Tableau officiel des horaires de la navette">
+    </a>
+    <p>Toucher l'image pour l'agrandir</p>
+  </section>
 </body>
 </html>
