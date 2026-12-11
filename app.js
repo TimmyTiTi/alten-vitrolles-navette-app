@@ -214,9 +214,17 @@ function maj() {
     const etat = etatArret(a, min, mode);
     const div = document.createElement("div");
     div.className = "arret " + etat.classe;
-    const frise = a.horaires.length
-      ? construireFrise(a, min)
-      : `<div class="liste">Uniquement sur appel pendant les rotations</div>`;
+        const dernier = dernierHoraire(a);
+    const apresDernier = dernier && min >= toMin(dernier);
+    let frise;
+    if (!a.horaires.length) {
+      frise = `<div class="liste">Uniquement sur appel pendant les rotations</div>`;
+    } else if (apresDernier && dansPlage(a.aLaDemande, min)) {
+      // Après le dernier passage fixe, l'arrêt n'est plus qu'à la demande : pas de frise
+      frise = `<div class="liste">Dernier passage fixe : ${dernier} · ensuite sur appel</div>`;
+    } else {
+      frise = construireFrise(a, min);
+    }
     div.innerHTML = `<h2>${a.nom}</h2>${etat.html}${frise}`;
     conteneur.appendChild(div);
   }
