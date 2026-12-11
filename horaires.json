@@ -7,12 +7,12 @@
   "exceptions": {
     "2026-12-14": {
       "message": "Horaires particuliers le lundi 14 décembre",
-      "service": ["08:00", "17:25"]
+      "service": ["06:00", "17:25"]
     }
   },
   "_exempleException": {
     "message": "Horaires particuliers le lundi 14 décembre",
-    "service": ["08:00", "17:00"],
+    "service": ["06:00", "17:00"],
     "indisponible": [["12:00", "12:30"]],
     "aLaDemande": [["12:30", "13:30"]],
     "horairesParArret": {
