@@ -304,4 +304,11 @@ function maj() {
   centrerFrises();
 }
 
+
+// Service fermé le samedi (6) et le dimanche (0)
+function estFermeWeekEnd(dateRef = maintenant()) {
+  const jour = dateRef.getDay();
+  return jour === 0 || jour === 6;
+}
+
 charger();
