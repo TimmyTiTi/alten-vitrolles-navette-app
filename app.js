@@ -20,11 +20,8 @@ const toTimeInput = totalMin => {
 const dansPlage = (plages, min) =>
   (plages || []).some(([d, f]) => min >= toMin(d) && min < toMin(f));
 
-// Clé locale YYYY-MM-DD (évite les décalages UTC)
 const cleDateLocale = d => toDateInput(d);
 
-// Nombre de jours entiers restants entre "now" et la date cible "YYYY-MM-DD"
-// > 0 : dans le futur | 0 : le jour même | < 0 : déjà passé
 function joursAvantDate(now, dateStr) {
   const [y, m, j] = dateStr.split("-").map(Number);
   const cible = new Date(y, m - 1, j);
@@ -32,19 +29,16 @@ function joursAvantDate(now, dateStr) {
   return Math.round((cible - courant) / 86400000);
 }
 
-// Retourne l'exception active pour la date "now" (si définie dans horaires.json)
 function exceptionDuJour(now) {
   const excMap = (donnees && donnees.exceptions) || {};
   return excMap[cleDateLocale(now)] || null;
 }
 
-// Service fermé le samedi (6) et le dimanche (0)
 function estFermeWeekEnd(dateRef = maintenant()) {
   const jour = dateRef.getDay();
   return jour === 0 || jour === 6;
 }
 
-// Date de référence : simulée par le sélecteur, ou via ?date= et ?heure=, sinon réelle
 function maintenant() {
   const p = new URLSearchParams(location.search);
   const reel = new Date();
@@ -128,7 +122,6 @@ function initSimulateur() {
   });
 }
 
-// Horaires de service du jour (exception > vendredi > standard)
 function serviceDuJour(now = maintenant()) {
   const exc = exceptionDuJour(now);
   if (exc && Array.isArray(exc.service)) return exc.service;
@@ -147,12 +140,10 @@ function demandeDuJour(now = maintenant()) {
   return (exc && Array.isArray(exc.aLaDemande)) ? exc.aLaDemande : (donnees.aLaDemande || []);
 }
 
-// Un horaire est-il encore assuré ce jour-là ?
 function horaireValide(h, now = maintenant()) {
   return toMin(h) <= toMin(serviceDuJour(now)[1]);
 }
 
-// Met à jour le bandeau tout en haut : visible de J-7 jusqu'au jour J inclus, masqué après J
 function majBandeauException(now) {
   const el = document.getElementById("alerte-exception");
   if (!el) return;
@@ -198,18 +189,15 @@ async function charger() {
   }
 }
 
-// Dernier horaire d'un arrêt (ou null s'il n'en a pas)
 function dernierHoraire(a) {
   return a.horaires.length ? a.horaires[a.horaires.length - 1] : null;
 }
 
-// Dernier horaire de l'arrêt avant l'heure donnée
 function dernierAvant(a, min) {
   const passes = a.horaires.filter(h => toMin(h) <= min);
   return passes.length ? passes[passes.length - 1] : null;
 }
 
-// Texte de reprise si on est dans une pause
 function texteReprise(min, now = maintenant()) {
   for (const [d, f] of indispoDuJour(now)) {
     if (min >= toMin(d) && min < toMin(f)) {
@@ -224,7 +212,6 @@ function texteReprise(min, now = maintenant()) {
   return null;
 }
 
-// Détermine l'état d'un arrêt à l'heure donnée
 function etatArret(a, min, modeGlobal, now = maintenant()) {
   const svc = serviceDuJour(now);
   const prochain = a.horaires.find(h => toMin(h) > min);
@@ -263,7 +250,6 @@ function etatArret(a, min, modeGlobal, now = maintenant()) {
   return { classe: "ok", html: `<div class="prochain">Prochain départ : ${prochain}</div>` };
 }
 
-// Construit la frise : horaires + bandes indispo/demande + curseur
 function construireFrise(a, min, now = maintenant()) {
   const svc = serviceDuJour(now);
   const debut = toMin(svc[0]);
@@ -301,7 +287,6 @@ function construireFrise(a, min, now = maintenant()) {
   return html;
 }
 
-// Centre chaque frise sur l'heure actuelle
 function centrerFrises() {
   document.querySelectorAll(".frise").forEach(f => {
     const p = parseFloat(f.dataset.pos);
