@@ -57,14 +57,43 @@ h1 { font-size:1.3rem; text-align:center; margin-bottom:4px; }
 .horaires-papier p { font-size:0.75rem; color:#888; margin-top:6px; }
 
 
+/* Barre de simulation date / heure */
+.simulateur {
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
+.sim-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 
+.simulateur button,
+.simulateur input {
+  border: 1px solid #cfd6dd;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  color: #1a3a5c;
+  background: #f8fafc;
+}
 
+.simulateur button {
+  cursor: pointer;
+  font-weight: 600;
+}
 
-
-
-
-
-
+.simulateur button:active {
+  background: #e2e8f0;
+}
 
 
