@@ -258,9 +258,15 @@ function maj() {
     now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) +
     " — " + now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
+ const fermeWeekEnd = estFermeWeekEnd(now);
+
+  // Statut général
   let mode = "ok", texte = "🟢 Navette en service";
 
-  if (svc && min < toMin(svc[0])) {
+  if (fermeWeekEnd) {
+    mode = "pause";
+    texte = "🔴 Service fermé le week-end (samedi et dimanche)";
+  } else if (svc && min < toMin(svc[0])) {
     mode = "pause"; texte = "🔴 Service pas encore commencé (début à " + svc[0] + ")";
   } else if (svc && min >= toMin(svc[1])) {
     mode = "pause"; texte = "🔴 Service terminé pour aujourd'hui";
@@ -283,8 +289,16 @@ function maj() {
   const conteneur = document.getElementById("arrets");
   conteneur.innerHTML = "";
   for (const a of donnees.arrets) {
-    const etat = etatArret(a, min, mode);
     const div = document.createElement("div");
+
+    if (fermeWeekEnd) {
+      div.className = "arret pause";
+      div.innerHTML = `<h2>${a.nom}</h2><div class="prochain fin">🔴 Service fermé le week-end</div>`;
+      conteneur.appendChild(div);
+      continue;
+    }
+
+    const etat = etatArret(a, min, mode);
     div.className = "arret " + etat.classe;
 
     const dernier = dernierHoraire(a);
@@ -301,7 +315,7 @@ function maj() {
     div.innerHTML = `<h2>${a.nom}</h2>${etat.html}${frise}`;
     conteneur.appendChild(div);
   }
-  centrerFrises();
+  if (!fermeWeekEnd) centrerFrises();
 }
 
 
